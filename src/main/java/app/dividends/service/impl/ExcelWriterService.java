@@ -3,6 +3,7 @@ package app.dividends.service.impl;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Year;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -13,6 +14,7 @@ import java.util.Map;
 import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.DataFormat;
 import org.apache.poi.ss.usermodel.FillPatternType;
 import org.apache.poi.ss.usermodel.Font;
 import org.apache.poi.ss.usermodel.IndexedColors;
@@ -160,22 +162,24 @@ public class ExcelWriterService implements IExcelWriterService {
 		
 		int currentRow = rowCount + ROW_OFFSET_PROFIT_VALUES;
 		
-		//Normal Profit
 		Row row = getOrCreateRow(sheet, currentRow);
 		Cell textCell = row.createCell(COLUMN_OFFSET);
 		Cell cellProfit = row.createCell(COLUMN_OFFSET + 1);
+		Cell cellProfitAbs = row.createCell(COLUMN_OFFSET + 2);
 		textCell.setCellValue("Beneficio sin Divs");
 		textCell.setCellStyle(styles.get("light_green_background"));
-		setTotalValuesCell(cellProfit, "profit", portfolio, styles);
+		setSignedPercentCell(cellProfit, portfolio.getTotalProfitPctg(), styles);
+		setSignedNumberCell(cellProfitAbs, portfolio.getTotalProfit(), styles);
 		
-		//ProfitWithDivs
 		currentRow++;
 		row = getOrCreateRow(sheet, currentRow);
 		textCell = row.createCell(COLUMN_OFFSET);
 		cellProfit = row.createCell(COLUMN_OFFSET + 1);
+		cellProfitAbs = row.createCell(COLUMN_OFFSET + 2);
 		textCell.setCellValue("Beneficio bruto");
 		textCell.setCellStyle(styles.get("light_green_background"));
-		setTotalValuesCell(cellProfit, "profitwithdivs", portfolio, styles);
+		setSignedPercentCell(cellProfit, portfolio.getTotalProfitWithDividendsPctg(), styles);
+		setSignedNumberCell(cellProfitAbs, portfolio.getTotalProfitWithDividends(), styles);
 	}
 	
 	private void writeDividendSheet(List<Position> positions, Map<String, CellStyle> styles, Sheet sheet, String[] headerValues) {
@@ -261,29 +265,17 @@ public class ExcelWriterService implements IExcelWriterService {
 		
 		switch(value) {
 			case "Dividendos Cobrados":
-				cell.setCellValue(portfolio.getTotalDividends().doubleValue());
-				cell.setCellStyle(styles.get("percent_positive"));
+				setSignedNumberCell(cell, portfolio.getTotalDividends(), styles);
 				break;
 			case "Valor Actual":
-				cell.setCellValue(portfolio.getTotalValue().doubleValue());
-				cell.setCellStyle(styles.get("percent_positive"));
+				setSignedNumberCell(cell, portfolio.getTotalValue(), styles);
 				break;
 			case "Coste total":
-				cell.setCellValue(portfolio.getTotalCost().doubleValue());
-				cell.setCellStyle(styles.get("percent_positive"));
+				setSignedNumberCell(cell, portfolio.getTotalCost(), styles);
 				break;
 			case "Valor mas Dividendos":
-				cell.setCellValue(portfolio.getTotalValueWithDividends().doubleValue());
-				cell.setCellStyle(styles.get("percent_positive"));
+				setSignedNumberCell(cell, portfolio.getTotalValueWithDividends(), styles);
 				break;
-			case "profit":
-				cell.setCellValue(portfolio.getTotalProfitPctg().doubleValue());
-				cell.setCellStyle(styles.get("percent_positive"));
-				break;
-			case "profitwithdivs":
-					cell.setCellValue(portfolio.getTotalProfitWithDividendsPctg().doubleValue());
-					cell.setCellStyle(styles.get("percent_positive"));
-					break;
 			default:
 				break;
 		}
@@ -294,19 +286,16 @@ public class ExcelWriterService implements IExcelWriterService {
 		switch (value) {
 			case "Ticker":
 				cell.setCellValue("Total");
-				cell.setCellStyle(styles.get("percent_positive"));
+				cell.setCellStyle(styles.get("number_positive"));
 				break;
 			case "Ganancias realizadas":
-				cell.setCellValue(sumRealizedGains(soldPositions).doubleValue());
-				cell.setCellStyle(styles.get("percent_positive"));
+				setSignedNumberCell(cell, sumRealizedGains(soldPositions), styles);
 				break;
 			case "Dividendos Cobrados":
-				cell.setCellValue(sumDividends(soldPositions).doubleValue());
-				cell.setCellStyle(styles.get("percent_positive"));
+				setSignedNumberCell(cell, sumDividends(soldPositions), styles);
 				break;
 			case "Beneficio total":
-				cell.setCellValue(sumTotalProfitWithDividends(soldPositions).doubleValue());
-				cell.setCellStyle(styles.get("percent_positive"));
+				setSignedNumberCell(cell, sumTotalProfitWithDividends(soldPositions), styles);
 				break;
 			default:
 				break;
@@ -330,38 +319,79 @@ public class ExcelWriterService implements IExcelWriterService {
 				.map(Position::getTotalProfitWithDividends)
 				.reduce(BigDecimal.ZERO, BigDecimal::add);
 	}
+	private void setSignedNumberCell(Cell cell, BigDecimal value, Map<String, CellStyle> styles) {
+		double amount = scale(value);
+		if (amount >= 0) {
+			cell.setCellStyle(styles.get("number_positive"));
+		} else {
+			cell.setCellStyle(styles.get("number_negative"));
+		}
+		cell.setCellValue(amount);
+	}
+
+	private void setSignedPercentCell(Cell cell, BigDecimal percent, Map<String, CellStyle> styles) {
+		double amount = scale(percent);
+		if (amount >= 0) {
+			cell.setCellStyle(styles.get("percent_positive"));
+		} else {
+			cell.setCellStyle(styles.get("percent_negative"));
+		}
+		cell.setCellValue(amount / 100.0);
+	}
+
+	private double scale(BigDecimal value) {
+		if (value == null) {
+			return 0.0;
+		}
+		return value.setScale(2, RoundingMode.HALF_UP).doubleValue();
+	}
+
 	private Map<String, CellStyle> createStyles(Workbook wb){
 		Map<String, CellStyle> mapStyles = new HashMap<>();
 	
 		XSSFColor pink = new XSSFColor(HexFormat.of().parseHex("ead1dc"));
 		XSSFColor blue = new XSSFColor(HexFormat.of().parseHex("3c78d8"));
 		XSSFColor yellow = new XSSFColor(HexFormat.of().parseHex("fcba03"));
+		DataFormat dataFormat = wb.createDataFormat();
+		short percentFormat = dataFormat.getFormat("0.00%");
+		short numberFormat = dataFormat.getFormat("0.00");
 		
-		//Green Style (positives)
-		CellStyle posPct = wb.createCellStyle();
 		Font greenFont = wb.createFont();
 		greenFont.setColor(IndexedColors.GREEN.getIndex());
-		posPct.setFont(greenFont);
-		posPct.setBorderBottom(BorderStyle.THIN);
-		posPct.setBorderTop(BorderStyle.THIN);
-		posPct.setBorderLeft(BorderStyle.THIN);
-		posPct.setBorderRight(BorderStyle.THIN);
-		posPct.setFillForegroundColor(pink);
-		posPct.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-		mapStyles.put("percent_positive", posPct);
-		
-		//Red Style (negatives)
-		CellStyle negPct = wb.createCellStyle();
 		Font redFont = wb.createFont();
 		redFont.setColor(IndexedColors.RED.getIndex());
+		
+		CellStyle posPct = wb.createCellStyle();
+		applyBorders(posPct);
+		posPct.setFont(greenFont);
+		posPct.setFillForegroundColor(pink);
+		posPct.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+		posPct.setDataFormat(percentFormat);
+		mapStyles.put("percent_positive", posPct);
+		
+		CellStyle negPct = wb.createCellStyle();
+		applyBorders(negPct);
 		negPct.setFont(redFont);
-		negPct.setBorderBottom(BorderStyle.THIN);
-		negPct.setBorderTop(BorderStyle.THIN);
-		negPct.setBorderLeft(BorderStyle.THIN);
-		negPct.setBorderRight(BorderStyle.THIN);
 		negPct.setFillForegroundColor(pink);
 		negPct.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+		negPct.setDataFormat(percentFormat);
 		mapStyles.put("percent_negative", negPct);
+
+		CellStyle posNum = wb.createCellStyle();
+		applyBorders(posNum);
+		posNum.setFont(greenFont);
+		posNum.setFillForegroundColor(pink);
+		posNum.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+		posNum.setDataFormat(numberFormat);
+		mapStyles.put("number_positive", posNum);
+
+		CellStyle negNum = wb.createCellStyle();
+		applyBorders(negNum);
+		negNum.setFont(redFont);
+		negNum.setFillForegroundColor(pink);
+		negNum.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+		negNum.setDataFormat(numberFormat);
+		mapStyles.put("number_negative", negNum);
 		
 		//Border
 		CellStyle border = wb.createCellStyle();
@@ -421,16 +451,27 @@ public class ExcelWriterService implements IExcelWriterService {
 		
 		//Pink cell
 		CellStyle pinkCell = wb.createCellStyle();
+		applyBorders(pinkCell);
 		pinkCell.setFillForegroundColor(pink);
 		pinkCell.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-		pinkCell.setBorderBottom(BorderStyle.THIN);
-		pinkCell.setBorderTop(BorderStyle.THIN);
-		pinkCell.setBorderLeft(BorderStyle.THIN);
-		pinkCell.setBorderRight(BorderStyle.THIN);
-						
+		pinkCell.setDataFormat(numberFormat);
 		mapStyles.put("pink_cell", pinkCell);
+
+		CellStyle yellowCell = wb.createCellStyle();
+		applyBorders(yellowCell);
+		yellowCell.setFillForegroundColor(yellow);
+		yellowCell.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+		yellowCell.setDataFormat(numberFormat);
+		mapStyles.put("yellow_cell", yellowCell);
 		
 		return mapStyles;
+	}
+
+	private void applyBorders(CellStyle style) {
+		style.setBorderBottom(BorderStyle.THIN);
+		style.setBorderTop(BorderStyle.THIN);
+		style.setBorderLeft(BorderStyle.THIN);
+		style.setBorderRight(BorderStyle.THIN);
 	}
 	
 	private Row getOrCreateRow(Sheet sheet, int rowIndex) {

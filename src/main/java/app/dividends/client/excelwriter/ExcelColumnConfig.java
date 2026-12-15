@@ -29,14 +29,23 @@ public class ExcelColumnConfig {
 		COLUMNS.put(ExcelColumns.CANTIDAD.getNombre(), (cell, pos, styles, year) -> cell.setCellValue(pos.getQuantity()));
 		
 		//------BIGDECIMALS----
-		COLUMNS.put(ExcelColumns.PRECIOMEDIO.getNombre(), (cell, pos, styles, year) -> cell.setCellValue(scale(pos.getAverageCost(), RoundingMode.DOWN)));
+		COLUMNS.put(ExcelColumns.PRECIOMEDIO.getNombre(), (cell, pos, styles, year) -> {
+			cell.setCellStyle(styles.get("yellow_cell"));
+			cell.setCellValue(scale(pos.getAverageCost(), RoundingMode.DOWN));
+		});
 		COLUMNS.put(ExcelColumns.INGRESOSDIVI.getNombre(), (cell, pos, styles, year) -> cell.setCellValue(scale(pos.getTotalDividends(), RoundingMode.HALF_UP)));
-		COLUMNS.put(ExcelColumns.PRECIOACTUAL.getNombre(), (cell, pos, styles, year) -> cell.setCellValue(scale(pos.getCurrentValue(), RoundingMode.HALF_UP)));
-		COLUMNS.put(ExcelColumns.COSTE.getNombre(), (cell, pos, styles, year) -> cell.setCellValue(scale(pos.getTotalCostEUR(), RoundingMode.HALF_UP)));
+		COLUMNS.put(ExcelColumns.PRECIOACTUAL.getNombre(), (cell, pos, styles, year) -> {
+			cell.setCellStyle(styles.get("yellow_cell"));
+			cell.setCellValue(scale(pos.getCurrentValue(), RoundingMode.HALF_UP));
+		});
+		COLUMNS.put(ExcelColumns.COSTE.getNombre(), (cell, pos, styles, year) -> {
+			cell.setCellStyle(styles.get("pink_cell"));
+			cell.setCellValue(scale(pos.getTotalCostEUR(), RoundingMode.HALF_UP));
+		});
 		COLUMNS.put(ExcelColumns.VALORACTUAL.getNombre(), (cell, pos, styles, year) -> cell.setCellValue(scale(pos.getTotalValue(), RoundingMode.HALF_UP)));
-		COLUMNS.put(ExcelColumns.RENTABILIDADSINDIVI.getNombre(), (cell, pos, styles, year) -> setProfitStyle(scale(pos.getPercentatgeProfit(), RoundingMode.HALF_UP), styles, cell));
+		COLUMNS.put(ExcelColumns.RENTABILIDADSINDIVI.getNombre(), (cell, pos, styles, year) -> setProfitPercentStyle(scale(pos.getPercentatgeProfit(), RoundingMode.HALF_UP), styles, cell));
 		COLUMNS.put(ExcelColumns.VALORDIVI.getNombre(), (cell, pos, styles, year) -> cell.setCellValue(scale(pos.getTotalValueWitDividends(), RoundingMode.HALF_UP)));
-		COLUMNS.put(ExcelColumns.RENTABILIDAD.getNombre(), (cell, pos, styles, year) -> setProfitStyle(scale(pos.getPercentatgeProfitWithDividends(), RoundingMode.HALF_UP), styles, cell));
+		COLUMNS.put(ExcelColumns.RENTABILIDAD.getNombre(), (cell, pos, styles, year) -> setProfitPercentStyle(scale(pos.getPercentatgeProfitWithDividends(), RoundingMode.HALF_UP), styles, cell));
 		COLUMNS.put("Ganancias realizadas", (cell, pos, styles, year) -> setProfitStyle(scale(pos.getRealizedGains(), RoundingMode.HALF_UP), styles, cell));
 		COLUMNS.put("Beneficio total", (cell, pos, styles, year) -> setProfitStyle(scale(pos.getTotalProfitWithDividends(), RoundingMode.HALF_UP), styles, cell));
 		
@@ -72,11 +81,20 @@ public class ExcelColumnConfig {
 	
 	private static void setProfitStyle(Double value, Map<String, CellStyle> styles, Cell cell) {
 		if(value >= 0) {
-			cell.setCellStyle(styles.get("percent_positive"));
+			cell.setCellStyle(styles.get("number_positive"));
 		}else {
-			cell.setCellStyle(styles.get("percent_negative"));
+			cell.setCellStyle(styles.get("number_negative"));
 		}
 		cell.setCellValue(value);
+	}
+
+	private static void setProfitPercentStyle(Double value, Map<String, CellStyle> styles, Cell cell) {
+		if (value >= 0) {
+			cell.setCellStyle(styles.get("percent_positive"));
+		} else {
+			cell.setCellStyle(styles.get("percent_negative"));
+		}
+		cell.setCellValue(value / 100.0);
 	}
 	
 	private static void setCostStyle(Double value, Map<String, CellStyle> styles, Cell cell) {
