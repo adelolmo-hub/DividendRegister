@@ -71,7 +71,7 @@ public class FileImportService implements IFileImportUseCase{
 						continue;
 					}
 					
-					if (transaction.getExternalId() != null && !repo.existsByExternalId(transaction.getExternalId())) {
+					if (transaction.getExternalId() != null && !alreadyStored(transaction)) {
 						totalProcessedLines++;
 						repo.save(transaction);
 					}
@@ -106,6 +106,22 @@ public class FileImportService implements IFileImportUseCase{
 			return ';';
 		}
 		throw new IllegalArgumentException("Formato no soportado: " + format);
+	}
+
+	private boolean alreadyStored(AbstractTransaction transaction) {
+		if (repo.existsByExternalId(transaction.getExternalId())) {
+			return true;
+		}
+		if (transaction instanceof Order order) {
+			return repo.existsMatchingOrder(
+					order.getTicker(),
+					order.getDate(),
+					order.getQuantity(),
+					order.getPrice(),
+					order.getCurrency(),
+					order.getCommission());
+		}
+		return false;
 	}
 
 	private boolean shouldSkipLine(String[] line) {

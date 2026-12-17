@@ -1,5 +1,8 @@
 package app.dividends.service.models;
 
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Date;
 
 import app.dividends.shared.utils.HashUtils;
@@ -37,9 +40,23 @@ public abstract class AbstractTransaction implements Transaction{
 	@Temporal(TemporalType.TIMESTAMP)
 	Date date;
 	
+	private static final DateTimeFormatter CANONICAL_DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
 	public String calculateId() {
-		String raw = String.format("%s|%s", date, ticker);
+		String raw = canonicalDate(date) + "|" + ticker;
 		return HashUtils.hashSHA256(raw);
+	}
+
+	/**
+	 * Fecha estable para el hash. {@code Date.toString()} incluye el nombre de zona
+	 * (CEST, GMT, ...) y la misma hora del CSV produce hashes distintos según la JVM.
+	 */
+	protected static String canonicalDate(Date date) {
+		if (date instanceof java.sql.Date) {
+			return date.toString();
+		}
+		LocalDateTime local = LocalDateTime.ofInstant(date.toInstant(), ZoneId.systemDefault());
+		return CANONICAL_DATE.format(local);
 	}
 
 	public Long getId() {
