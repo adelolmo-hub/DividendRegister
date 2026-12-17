@@ -1,5 +1,6 @@
 package app.dividends.client;
 
+import java.math.BigDecimal;
 import java.util.Date;
 import java.util.List;
 import java.util.Optional;
@@ -20,4 +21,21 @@ public interface TransactionRepository extends JpaRepository<AbstractTransaction
 
 	@Query("SELECT d FROM DividendTransaction d WHERE d.ticker = :ticker AND d.date = :date")
 	Optional<DividendTransaction> findDividendByTickerAndDate(@Param("ticker") String ticker, @Param("date") Date date);
+
+	@Query("""
+			SELECT COUNT(o) > 0 FROM app.dividends.service.models.Order o
+			WHERE o.ticker = :ticker
+			  AND o.date = :date
+			  AND o.quantity = :quantity
+			  AND o.price = :price
+			  AND o.currency = :currency
+			  AND ((:commission IS NULL AND o.commission IS NULL) OR o.commission = :commission)
+			""")
+	boolean existsMatchingOrder(
+			@Param("ticker") String ticker,
+			@Param("date") Date date,
+			@Param("quantity") int quantity,
+			@Param("price") BigDecimal price,
+			@Param("currency") String currency,
+			@Param("commission") BigDecimal commission);
 }
