@@ -114,6 +114,18 @@ public class Position {
                 .map(d -> d.getTotalReceivedEUR() != null ? d.getTotalReceivedEUR() : BigDecimal.ZERO)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 	}
+
+	public BigDecimal getTotalDividends(YearMonth yearMonth) {
+		if (yearMonth == null || dividendsRecieved == null) {
+			return BigDecimal.ZERO;
+		}
+		return dividendsRecieved.stream()
+				.filter(dividend -> dividend.isOcurredAt(yearMonth))
+				.map(dividend -> dividend.getTotalReceivedEUR() != null
+						? dividend.getTotalReceivedEUR()
+						: BigDecimal.ZERO)
+				.reduce(BigDecimal.ZERO, BigDecimal::add);
+	}
 	
 	public BigDecimal getTotalValue() {
 		return currentValueEUR.multiply(BigDecimal.valueOf(quantity)).setScale(2, RoundingMode.HALF_EVEN);
@@ -150,28 +162,20 @@ public class Position {
 	}
 	
 	public BigDecimal getTotalProfitEUR() {
-		if(currentValueEUR.compareTo(BigDecimal.ZERO) != 0 && quantity > 0) {
-			
-            return currentValueEUR.subtract(averageCostEUR)
-                    .multiply(BigDecimal.valueOf(quantity))
-                    .setScale(2, RoundingMode.HALF_EVEN);
-		}
-		return realizedGains;
+		BigDecimal unrealizedGains = quantity > 0 && currentValueEUR.compareTo(BigDecimal.ZERO) != 0
+				? currentValueEUR.subtract(averageCostEUR)
+						.multiply(BigDecimal.valueOf(quantity))
+				: BigDecimal.ZERO;
+		return realizedGains.add(unrealizedGains).setScale(2, RoundingMode.HALF_EVEN);
 	}
 	
 	public BigDecimal getTotalProfitWithDividends() {
-		if (currentValue.compareTo(BigDecimal.ZERO) != 0 && quantity > 0) {
-			return getTotalProfitEUR().add(getTotalDividends())
-					.setScale(2, RoundingMode.HALF_EVEN);
-		}
-		return realizedGains.add(getTotalDividends());
+		return getTotalProfitEUR().add(getTotalDividends())
+				.setScale(2, RoundingMode.HALF_EVEN);
 	}
 	
 	public BigDecimal getTotalValueWitDividends() {
-		if(currentValue.compareTo(BigDecimal.ZERO) != 0 && quantity > 0) {
-			return getTotalValue().add(getTotalDividends());
-		}
-		return BigDecimal.ZERO;
+		return getTotalValue().add(getTotalDividends());
 	}
 
 }

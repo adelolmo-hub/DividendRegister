@@ -30,6 +30,7 @@ public class Portfolio {
 		this.totalValue = BigDecimal.ZERO;
 	    this.totalDividends = BigDecimal.ZERO;
 	    this.totalCost = BigDecimal.ZERO;
+		this.totalProfit = BigDecimal.ZERO;
 
 	    for (Position position : this.positions) {
 	    	boolean qtyNotZero = position.getQuantity() > 0;
@@ -43,11 +44,12 @@ public class Portfolio {
 	        if (position.getTotalDividends() != null) {
 	            this.totalDividends = this.totalDividends.add(position.getTotalDividends());
 	        }
+	        if (position.getTotalProfitEUR() != null) {
+	            this.totalProfit = this.totalProfit.add(position.getTotalProfitEUR());
+	        }
 	    }
 
 	    this.totalValueWithDividends = this.totalValue.add(this.totalDividends);
-
-	    this.totalProfit = this.totalValue.subtract(totalCost);
 	    this.totalProfitWithDividends = this.totalProfit.add(this.totalDividends);
 
 	    if (this.totalCost.compareTo(BigDecimal.ZERO) == 0) {
@@ -56,14 +58,13 @@ public class Portfolio {
 	    	return;
 	    }
 
-	    this.totalProfitPctg = this.totalValue.subtract(totalCost)
+	    this.totalProfitPctg = this.totalProfit
 	    		.divide(totalCost, 4, RoundingMode.HALF_EVEN)
 	    		.multiply(BigDecimal.valueOf(100));
 	    
 	    log.info("Total value: " + totalValue + " | Total Cost: " + totalCost + "Value: " + totalProfitPctg);
 	    
-	    this.totalProfitWithDividendsPctg = this.totalValue.add(totalDividends)
-	    		.subtract(totalCost)
+	    this.totalProfitWithDividendsPctg = this.totalProfitWithDividends
 	    		.divide(totalCost, 4, RoundingMode.HALF_EVEN)
 	    		.multiply(BigDecimal.valueOf(100));
 	    

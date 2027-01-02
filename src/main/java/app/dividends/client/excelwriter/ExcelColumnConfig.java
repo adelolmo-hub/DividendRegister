@@ -11,7 +11,6 @@ import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.util.CellReference;
 
 import app.dividends.client.excelwriter.model.ExcelColumns;
-import app.dividends.service.models.Dividend;
 import app.dividends.service.models.Position;
 
 public class ExcelColumnConfig {
@@ -108,9 +107,7 @@ public class ExcelColumnConfig {
 	
 	
 	private static BigDecimal processDividend(Position pos, YearMonth period) {
-	    return pos.findDividendByDate(period)
-	              .map(Dividend::getTotalReceivedEUR)
-	              .orElse(BigDecimal.ZERO);             
+	    return pos.getTotalDividends(period);
 	}
 	
 	private static void styleDividendCell(Position pos, BigDecimal value, Cell cell, Map<String, CellStyle> styles) {
